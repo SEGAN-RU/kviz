@@ -1,0 +1,1046 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Квиз, плиз! Хоум — прототип (итог, GUN + KittenTTS)</title>
+<style>
+  :root{
+    --bg:#0f0f1a; --card:#1a1a2e; --accent:#e94560; --accent2:#ffb703;
+    --text:#f2f2f2; --muted:#9a9ab0; --radius:16px; --ok:#2ecc71; --bad:#e74c3c;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Arial,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+  a{color:inherit;text-decoration:none}
+  .wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+  header{position:sticky;top:0;z-index:10;background:rgba(15,15,26,.92);
+         backdrop-filter:blur(8px);border-bottom:1px solid #2a2a44}
+  header .wrap{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .logo{font-weight:800;font-size:20px;color:var(--accent2)}
+  nav{display:flex;gap:18px;font-size:15px}
+  nav a{color:var(--muted)} nav a:hover{color:var(--text)}
+  section{padding:56px 0}
+  h1{font-size:clamp(28px,5vw,46px);line-height:1.1;margin-bottom:16px}
+  h2{font-size:clamp(22px,3.5vw,32px);margin-bottom:22px}
+  h3{color:var(--accent2);margin-bottom:10px}
+  p.lead{color:var(--muted);font-size:18px;max-width:660px}
+  .btn{display:inline-block;background:var(--accent);color:#fff;padding:13px 26px;
+       border-radius:999px;font-weight:600;border:none;cursor:pointer;font-size:16px}
+  .btn.ghost{background:transparent;border:2px solid var(--accent);color:var(--accent)}
+  .btn.small{padding:9px 18px;font-size:14px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .stats{display:flex;gap:32px;margin-top:30px;flex-wrap:wrap}
+  .stat b{font-size:32px;color:var(--accent2);display:block}
+  .stat span{color:var(--muted);font-size:14px}
+  .grid{display:grid;gap:20px}
+  .g3{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+  .g2{grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+  .card{background:var(--card);border-radius:var(--radius);padding:26px;border:1px solid #2a2a44}
+  .card p{color:var(--muted);font-size:15px}
+  .step b{display:inline-block;width:34px;height:34px;line-height:34px;text-align:center;
+          background:var(--accent);border-radius:50%;margin-bottom:10px}
+  .quiz-card{display:flex;flex-direction:column;justify-content:space-between;min-height:210px}
+  .quiz-card .tag{font-size:12px;color:var(--muted);margin-bottom:8px}
+  .quiz-card h3{font-size:22px;color:var(--text)}
+  .quiz-card .meta{color:var(--muted);font-size:14px;margin:10px 0 18px}
+  .quiz{background:var(--card);border-radius:var(--radius);padding:30px;border:1px solid #2a2a44}
+  .quiz-top{display:flex;justify-content:space-between;color:var(--muted);font-size:14px;margin-bottom:14px;flex-wrap:wrap;gap:8px}
+  .timer-bar{height:8px;background:#2a2a44;border-radius:999px;overflow:hidden;margin-bottom:20px}
+  .timer-fill{height:100%;background:var(--accent2);width:100%;transition:width 1s linear}
+  .q-text{font-size:21px;font-weight:600;margin-bottom:18px}
+  .options{display:grid;gap:11px}
+  .opt{background:#22223c;border:2px solid #2a2a44;border-radius:12px;padding:15px;
+       cursor:pointer;color:var(--text);text-align:left;font-size:16px;transition:.15s}
+  .opt:hover{border-color:var(--accent)}
+  .opt.correct{border-color:var(--ok);background:#1e3a2a}
+  .opt.wrong{border-color:var(--bad);background:#3a1e1e}
+  .opt:disabled{cursor:default;opacity:.85}
+  .quiz-result{text-align:center}
+  .quiz-result b{font-size:48px;color:var(--accent2)}
+  .round-badge{display:inline-block;background:#22223c;border:1px solid #2a2a44;border-radius:999px;
+               padding:4px 14px;font-size:13px;color:var(--muted);margin-bottom:12px}
+  .team-row{display:flex;justify-content:space-between;padding:10px 14px;background:#22223c;
+            border-radius:10px;margin-bottom:8px;font-size:16px}
+  .team-row b{color:var(--accent2)}
+  .room-code{font-size:40px;font-weight:800;letter-spacing:8px;color:var(--accent2);text-align:center;margin:10px 0}
+  .qr{display:block;margin:14px auto;background:#fff;padding:12px;border-radius:12px;width:220px;height:220px}
+  .players{list-style:none;margin:16px 0}
+  .players li{background:#22223c;border-radius:10px;padding:10px 14px;margin-bottom:8px;font-size:15px}
+  .muted{color:var(--muted);font-size:14px}
+  .input{width:100%;padding:13px 16px;border-radius:12px;border:2px solid #2a2a44;
+         background:#22223c;color:var(--text);font-size:16px;margin:8px 0}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .hidden{display:none}
+  .setup-row{display:flex;gap:12px;align-items:center;margin:10px 0;flex-wrap:wrap}
+  .setup-row label{color:var(--muted);font-size:15px;min-width:160px}
+  .setup-row input[type=number], .setup-row select{width:140px;padding:8px 10px;border-radius:10px;
+        border:2px solid #2a2a44;background:#22223c;color:var(--text);font-size:15px}
+  .video-wrap{margin:14px 0 18px}
+  .q-canvas{width:100%;max-height:380px;border-radius:12px;background:#000;display:block}
+  .timer-big{font-size:28px;font-weight:800;color:var(--accent2)}
+  @media(max-width:640px){nav{display:none}}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <a class="logo" href="#/">Квиз, плиз! Хоум</a>
+    <nav>
+      <a href="#/">Главная</a>
+      <a href="#/quiz/harrypotter3">Гарри Поттер</a>
+      <a href="#/quiz/newyear">Новый год</a>
+      <a href="#/quiz/smeshariki">Смешарики</a>
+      <a href="#/multiplayer">Мультиплеер</a>
+    </nav>
+  </div>
+</header>
+
+<main id="app"></main>
+
+<!-- GUN.js для комнаты через интернет -->
+<script src="https://cdn.jsdelivr.net/npm/gun/gun.js"></script>
+
+<script>
+/* ============================================================
+   GUN: публичные relay (бесплатно, без регистрации)
+   ============================================================ */
+const gun = Gun([
+  'https://gun-manhattan.herokuapp.com/gun',
+  'https://gun-us.herokuapp.com/gun',
+  'https://gunjs.herokuapp.com/gun',
+  'https://gun-eu.herokuapp.com/gun'
+]);
+
+/* ============================================================
+   ДАННЫЕ КВИЗОВ (3 квиза × 5 раундов × 7 вопросов)
+   ============================================================ */
+const QUIZZES = {
+  harrypotter3: {
+    id:'harrypotter3', title:'Гарри Поттер #3', tag:'Кино и поп-культура',
+    meta:'5 раундов · 35 вопросов · ~60 мин',
+    desc:'Авторский квиз по вселенной Гарри Поттера: заклинания, факультеты, персонажи и сложные вопросы.',
+    rounds: [
+      { name:'Раунд 1. Разминка: кто это сказал?', points:1, questions:[
+        {q:'Кто сказал: «Ты не волшебник, Гарри. Ты — волшебник»?', o:['Рубеус Хагрид','Альбус Дамблдор','Северус Снегг','Артур Уизли'], c:0},
+        {q:'Кто сказал: «Счастье можно найти даже в самые тёмные времена, если не забывать обращаться к свету»?', o:['Альбус Дамблдор','Сириус Блэк','Римус Люпин','Минерва МакГонагалл'], c:0},
+        {q:'Кто сказал: «У нас есть сила, которой нет у них: мы можем любить»?', o:['Альбус Дамблдор','Гарри Поттер','Джинни Уизли','Луна Лавгуд'], c:0},
+        {q:'Кто сказал: «Никогда не доверяй тому, кто не любит собак»?', o:['Альбус Дамблдор','Рубеус Хагрид','Сириус Блэк','Драко Малфой'], c:0},
+        {q:'Кто сказал: «Я не хочу, чтобы ты умирал. Но я не могу позволить тебе жить»?', o:['Северус Снегг','Волдеморт','Дамблдор','Беллатриса'], c:0},
+        {q:'Кто сказал: «Смерть — это не конец, а начало нового путешествия»?', o:['Сириус Блэк','Дамблдор','Люпин','Хагрид'], c:0},
+        {q:'Кто сказал: «Нельзя жить в страхе и не рисковать»?', o:['Гарри Поттер','Рон Уизли','Гермиона Грейнджер','Джинни Уизли'], c:0}
+      ]},
+      { name:'Раунд 2. Зелья и заклинания', points:1, questions:[
+        {q:'Какое заклинание создаёт Патронуса?', o:['Экспекто Патронум','Экспеллиармус','Алохомора','Люмос'], c:0},
+        {q:'Как называется зелье, позволяющее принять облик другого человека?', o:['Оборотное зелье','Амортенция','Феликс Фелицис','Зелье сна'], c:0},
+        {q:'Какое заклинание обезоруживает противника?', o:['Экспеллиармус','Инсендио','Люмос','Нокс'], c:0},
+        {q:'Как называется зелье, вызывающее сильную любовь?', o:['Амортенция','Оборотное','Феликс Фелицис','Веритасерум'], c:0},
+        {q:'Какое заклинание открывает замки?', o:['Алохомора','Люмос','Экспекто Патронум','Репаро'], c:0},
+        {q:'Как называется зелье, которое даёт удачу?', o:['Феликс Фелицис','Амортенция','Веритасерум','Зелье сна'], c:0},
+        {q:'Какое заклинание вызывает огонь?', o:['Инсендио','Алохомора','Люмос','Экспеллиармус'], c:0}
+      ]},
+      { name:'Раунд 3. Кто есть кто', points:1, questions:[
+        {q:'Как зовут сову Гарри Поттера?', o:['Букля','Хедвиг','Сыч','Пикси'], c:0},
+        {q:'Кто является директором Хогвартса в начале первого фильма?', o:['Альбус Дамблдор','Северус Снегг','Минерва МакГонагалл','Квиринус Квиррелл'], c:0},
+        {q:'Как зовут лучшего друга Гарри Поттера?', o:['Рон Уизли','Невилл Долгопупс','Дин Томас','Симус Финниган'], c:0},
+        {q:'Кто преподаёт зелья в первые годы обучения Гарри?', o:['Северус Снегг','Гораций Слизнорт','Альбус Дамблдор','Филиус Флитвик'], c:0},
+        {q:'Как зовут домового эльфа семьи Малфоев?', o:['Добби','Кикимер','Винки','Критчер'], c:0},
+        {q:'Кто является крёстным отцом Гарри Поттера?', o:['Сириус Блэк','Римус Люпин','Джеймс Поттер','Северус Снегг'], c:0},
+        {q:'Как зовут профессора травологии в первые фильмы?', o:['Помона Стебль','Минерва МакГонагалл','Сибилла Трелони','Роланда Хуч'], c:0}
+      ]},
+      { name:'Раунд 4. Хогвартс и факультеты', points:1, questions:[
+        {q:'Какой факультет носит имя основателя, который ценил ум и хитрость?', o:['Слизерин','Гриффиндор','Когтевран','Пуффендуй'], c:0},
+        {q:'Какое животное является символом Гриффиндора?', o:['Лев','Змея','Орёл','Барсук'], c:0},
+        {q:'Сколько всего факультетов в Хогвартсе?', o:['Четыре','Три','Пять','Шесть'], c:0},
+        {q:'Как называется игра, в которой игроки летают на мётлах и забивают мяч в кольца?', o:['Квиддич','Квадбол','Гоббстон','Мётлобол'], c:0},
+        {q:'Какой предмет преподаёт профессор МакГонагалл?', o:['Трансфигурация','Зельеварение','Заклинания','Травология'], c:0},
+        {q:'Как называется поезд, на котором ученики добираются до Хогвартса?', o:['Хогвартс-экспресс','Экспресс 9¾','Платформа-экспресс','Альбусс'], c:0},
+        {q:'Какой факультет расположен в подземельях и славится амбициозными волшебниками?', o:['Слизерин','Гриффиндор','Когтевран','Пуффендуй'], c:0}
+      ]},
+      { name:'Раунд 5. Сложные вопросы', points:2, questions:[
+        {q:'Какой крестраж был уничтожен Гарри Поттером в Тайной комнате?', o:['Дневник Тома Реддла','Медальон Слизерина','Диадема Когтеврана','Кольцо Мраксов'], c:0},
+        {q:'Как зовут жену Артура Уизли?', o:['Молли Уизли','Джинни Уизли','Гермиона Грейнджер','Нарцисса Малфой'], c:0},
+        {q:'Какое заклинание используется для создания крестража?', o:['Убийство (расщепление души)','Авада Кедавра','Круциатус','Империо'], c:0},
+        {q:'Кто убил Дамблдора?', o:['Северус Снегг','Драко Малфой','Волдеморт','Беллатриса Лестрейндж'], c:0},
+        {q:'Как называется меч, которым Гарри уничтожил крестраж-медальон?', o:['Меч Гриффиндора','Меч Слизерина','Меч Когтеврана','Меч Пуффендуя'], c:0},
+        {q:'Какой факультет окончила Гермиона Грейнджер?', o:['Гриффиндор','Когтевран','Слизерин','Пуффендуй'], c:0},
+        {q:'Как зовут отца Драко Малфоя?', o:['Люциус Малфой','Абраксас Малфой','Сириус Блэк','Корнелиус Фадж'], c:0}
+      ]}
+    ]
+  },
+
+  newyear: {
+    id:'newyear', title:'Новый год', tag:'Праздник и традиции',
+    meta:'5 раундов · 35 вопросов · ~60 мин',
+    desc:'Праздничный квиз: традиции, фильмы, музыка и загадки Нового года.',
+    rounds: [
+      { name:'Раунд 1. Традиции', points:1, questions:[
+        {q:'В какой стране принято есть 12 виноградин под бой часов?', o:['Испания','Италия','Франция','Греция'], c:0},
+        {q:'Как зовут внучку Деда Мороза?', o:['Снегурочка','Снежная королева','Метель','Вьюга'], c:0},
+        {q:'Сколько ударов бьют куранты в новогоднюю ночь?', o:['12','10','11','13'], c:0},
+        {q:'Что принято загадывать под бой курантов?', o:['Желание','Стихотворение','Тост','Песню'], c:0},
+        {q:'Какой фрукт часто используют для украшения новогоднего стола?', o:['Мандарин','Арбуз','Персик','Ананас'], c:0},
+        {q:'В какой стране Новый год встречают в сентябре?', o:['Израиль','Россия','Франция','Канада'], c:0},
+        {q:'Что принято наряжать на Новый год?', o:['Ёлку','Берёзу','Пальму','Кактус'], c:0}
+      ]},
+      { name:'Раунд 2. Фильмы и музыка', points:1, questions:[
+        {q:'Кто главный герой новогоднего фильма «Один дома»?', o:['Кевин Маккаллистер','Гарри Поттер','Джон Макклейн','Базз'], c:0},
+        {q:'Как называется главная новогодняя песня в США?', o:['Jingle Bells','Happy New Year','Let It Snow','Silent Night'], c:0},
+        {q:'В каком фильме есть фраза «С лёгким паром!»?', o:['Ирония судьбы','Один дома','Ёлки','Карнавальная ночь'], c:0},
+        {q:'Кто исполняет песню «В лесу родилась ёлочка»?', o:['Народная песня','ABBA','Modern Talking','Кино'], c:0},
+        {q:'Какой фильм начинается с новогодней вечеринки?', o:['Ирония судьбы','Титаник','Матрица','Аватар'], c:0},
+        {q:'Кто такой Оливье?', o:['Повар','Дед Мороз','Снеговик','Певец'], c:0},
+        {q:'Какой мультфильм про Новый год снимает Disney?', o:['Холодное сердце','Шрек','Мадагаскар','Кунг-фу Панда'], c:0}
+      ]},
+      { name:'Раунд 3. Загадки', points:1, questions:[
+        {q:'Белая морковка зимой растёт. Что это?', o:['Сосулька','Снегирь','Метель','Ёлка'], c:0},
+        {q:'Кто приходит в гости к нам и подарки дарит нам?', o:['Дед Мороз','Снеговик','Олень','Пингвин'], c:0},
+        {q:'Что за звезда на ёлке горит?', o:['Вифлеемская','Полярная','Северная','Утренняя'], c:0},
+        {q:'Он из снега, с носом-морковкой. Кто это?', o:['Снеговик','Дед Мороз','Снегирь','Заяц'], c:0},
+        {q:'Что падает с неба зимой?', o:['Снег','Дождь','Град','Листья'], c:0},
+        {q:'Как называется сильный зимний ветер?', o:['Метель','Бриз','Тайфун','Мистраль'], c:0},
+        {q:'Что вешают на ёлку?', o:['Игрушки','Ложки','Книги','Носки'], c:0}
+      ]},
+      { name:'Раунд 4. Факты о празднике', points:1, questions:[
+        {q:'Какого числа отмечают Новый год в России?', o:['1 января','1 сентября','25 декабря','31 декабря'], c:0},
+        {q:'В какой стране Новый год — главный праздник и его отмечают неделю?', o:['Китай','Россия','США','Германия'], c:0},
+        {q:'Как называется новогоднее угощение, которое готовят к празднику?', o:['Оливье','Борщ','Плов','Уха'], c:0},
+        {q:'Какого цвета шуба Деда Мороза?', o:['Красная','Синяя','Зелёная','Чёрная'], c:0},
+        {q:'Кто разносит подарки в Италии?', o:['Бефана','Дед Мороз','Санта-Клаус','Пер Ноэль'], c:0},
+        {q:'В какой стране Новый год встречают на пляже?', o:['Австралия','Россия','Финляндия','Норвегия'], c:0},
+        {q:'Что бьют в новогоднюю ночь?', o:['Куранты','Барабан','Колокол','Ложки'], c:0}
+      ]},
+      { name:'Раунд 5. Сложные вопросы', points:2, questions:[
+        {q:'Какой праздник в Китае связан с красными конвертами?', o:['Китайский Новый год','Праздник фонарей','Праздник середины осени','Цинмин'], c:0},
+        {q:'Как называется главная новогодняя ёлка России?', o:['Кремлёвская','Красная','Соборная','Царская'], c:0},
+        {q:'Какой напиток традиционно подают на новогодний стол?', o:['Шампанское','Квас','Компот','Кефир'], c:0},
+        {q:'Какого числа отмечают Рождество в России?', o:['7 января','25 декабря','1 января','19 января'], c:0},
+        {q:'Кто такой Йоулупукки?', o:['Финский Дед Мороз','Шведский гном','Норвежский тролль','Датский эльф'], c:0},
+        {q:'Как называется песня, которую поют в новогоднюю ночь перед боем курантов?', o:['«В лесу родилась ёлочка»','«Гимн России»','«Калинка»','«Ой, мороз, мороз»'], c:0},
+        {q:'Какой символ Нового года в Японии?', o:['Кадомацу','Ёлка','Снеговик','Мандарин'], c:0}
+      ]}
+    ]
+  },
+
+  smeshariki: {
+    id:'smeshariki', title:'Смешарики', tag:'Мультсериал и логика',
+    meta:'5 раундов · 35 вопросов · ~60 мин · Бесплатно',
+    free:true,
+    about:'Вопросы составлены так, что помнить мультсериал наизусть не обязательно: '
+        + 'спрашиваем про интересы жителей Ромашковой долины, а ответ можно найти '
+        + 'через общую эрудицию и логику.',
+    desc:'Квиз по Смешарикам: жители Ромашковой долины, их интересы и логические загадки.',
+    rounds: [
+      { name:'Раунд 1. Кто есть кто', points:1, questions:[
+        {q:'Кто из Смешариков — поэт и любит сочинять стихи?', o:['Бараш','Крош','Ёжик','Копатыч'], c:0},
+        {q:'Кто из Смешариков — самый активный и непоседливый?', o:['Крош','Бараш','Совунья','Пин'], c:0},
+        {q:'Кто из Смешариков увлекается наукой и изобретениями?', o:['Пин','Копатыч','Нюша','Ёжик'], c:0},
+        {q:'Кто из Смешариков — модница и любит наряды?', o:['Нюша','Совунья','Лосяш','Бараш'], c:0},
+        {q:'Кто из Смешариков — мудрая сова, которая любит порядок?', o:['Совунья','Нюша','Лосяш','Крош'], c:0},
+        {q:'Кто из Смешариков — медведь, который занимается огородом?', o:['Копатыч','Пин','Лосяш','Ёжик'], c:0},
+        {q:'Кто из Смешариков — лось, увлечённый наукой и чтением?', o:['Лосяш','Пин','Копатыч','Бараш'], c:0}
+      ]},
+      { name:'Раунд 2. Интересы и увлечения', points:1, questions:[
+        {q:'Чем больше всего любит заниматься Крош?', o:['Придумывать игры и прыгать','Читать книги','Готовить','Спать'], c:0},
+        {q:'Что коллекционирует Ёжик?', o:['Кактусы','Марки','Камни','Монеты'], c:0},
+        {q:'Какое увлечение у Бараша?', o:['Поэзия','Футбол','Рыбалка','Шахматы'], c:0},
+        {q:'Что любит делать Нюша?', o:['Наряжаться и танцевать','Копать огород','Изобретать','Читать'], c:0},
+        {q:'Чем знаменит Пин?', o:['Изобретениями','Стихами','Огородом','Нарядами'], c:0},
+        {q:'Что любит Совунья?', o:['Порядок и чистоту','Шумные игры','Спорт','Рисование'], c:0},
+        {q:'Что выращивает Копатыч?', o:['Овощи и фрукты','Кактусы','Цветы','Грибы'], c:0}
+      ]},
+      { name:'Раунд 3. Логика и эрудиция', points:1, questions:[
+        {q:'Сколько всего основных Смешариков в Ромашковой долине?', o:['9','7','11','5'], c:0},
+        {q:'Как называется долина, где живут Смешарики?', o:['Ромашковая','Солнечная','Лесная','Цветочная'], c:0},
+        {q:'Кто из Смешариков носит очки?', o:['Лосяш','Крош','Нюша','Бараш'], c:0},
+        {q:'Какой цвет у Нюши?', o:['Розовый','Голубой','Зелёный','Жёлтый'], c:0},
+        {q:'Кто из Смешариков — самый маленький по размеру?', o:['Ёжик','Крош','Бараш','Нюша'], c:0},
+        {q:'Кто из Смешариков умеет летать?', o:['Совунья','Копатыч','Пин','Лосяш'], c:0},
+        {q:'Какой предмет — символ мудрости Совуньи?', o:['Очки','Мётла','Книга','Шарф'], c:0}
+      ]},
+      { name:'Раунд 4. Сюжеты и детали', points:1, questions:[
+        {q:'Кто из Смешариков часто попадает в забавные ситуации из-за своей активности?', o:['Крош','Лосяш','Совунья','Копатыч'], c:0},
+        {q:'Кто из Смешариков любит философствовать и размышлять?', o:['Бараш','Крош','Нюша','Пин'], c:0},
+        {q:'Кто из Смешариков — мастер на все руки?', o:['Пин','Бараш','Ёжик','Совунья'], c:0},
+        {q:'Что любят делать Смешарики вместе?', o:['Играть и праздновать','Спать','Работать','Молчать'], c:0},
+        {q:'Какой праздник часто отмечают Смешарики?', o:['Новый год','День города','День рождения Кроша','Праздник урожая'], c:0},
+        {q:'Кто из Смешариков любит готовить?', o:['Совунья','Крош','Пин','Лосяш'], c:0},
+        {q:'Кто из Смешариков — самый сильный?', o:['Копатыч','Крош','Бараш','Ёжик'], c:0}
+      ]},
+      { name:'Раунд 5. Сложные вопросы', points:2, questions:[
+        {q:'Сколько лет Смешарикам по сюжету?', o:['Они взрослые персонажи','Они дети','Они старики','Они подростки'], c:0},
+        {q:'Кто из Смешариков — учёный-изобретатель с немецким акцентом?', o:['Пин','Лосяш','Копатыч','Бараш'], c:0},
+        {q:'Кто из Смешариков любит спорт и физкультуру?', o:['Крош','Совунья','Нюша','Лосяш'], c:0},
+        {q:'Какой персонаж Смешариков — медведь?', o:['Копатыч','Крош','Пин','Ёжик'], c:0},
+        {q:'Кто из Смешариков — заяц?', o:['Крош','Ёжик','Бараш','Лосяш'], c:0},
+        {q:'Кто из Смешариков — свинка?', o:['Нюша','Совунья','Копатыч','Лосяш'], c:0},
+        {q:'Кто из Смешариков — ёж?', o:['Ёжик','Крош','Бараш','Копатыч'], c:0}
+      ]}
+    ]
+  }
+};
+
+/* ============================================================
+   РОУТЕР
+   ============================================================ */
+const app = document.getElementById('app');
+function router(){
+  const hash = location.hash || '#/';
+  const parts = hash.replace('#/','').split('/').filter(Boolean);
+  if(parts.length === 0) return renderHome();
+  if(parts[0] === 'quiz' && parts[1]) return renderQuizPage(parts[1]);
+  if(parts[0] === 'play' && parts[1]) return renderPlay(parts[1]);
+  if(parts[0] === 'room' && parts[1] && parts[2]) return renderRoomGame(parts[1], parts[2]);
+  if(parts[0] === 'multiplayer' && parts[1] === 'room' && parts[2]) return renderRoom(parts[2]);
+  if(parts[0] === 'multiplayer') return renderMultiplayer();
+  renderHome();
+}
+window.addEventListener('hashchange', router);
+
+/* ============================================================
+   ГЛАВНАЯ
+   ============================================================ */
+function renderHome(){
+  app.innerHTML = `
+  <section class="wrap">
+    <h1>Домашние квизы,<br>где нужно отвечать на вопросы</h1>
+    <p class="lead">Хоумы — это онлайн-игры с вопросами на самые разные темы.
+      Выбирайте игру, запускайте на любом устройстве и отвечайте командой.</p>
+    <a class="btn" href="#/quiz/harrypotter3">Попробуйте бесплатно</a>
+    <div class="stats">
+      <div class="stat"><b>330</b><span>игр в каталоге</span></div>
+      <div class="stat"><b>27</b><span>бесплатных игр</span></div>
+      <div class="stat"><b>17</b><span>категорий</span></div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Как играть в хоумы</h2>
+    <div class="grid g3">
+      <div class="card step"><b>1</b><h3>Решите, как будете играть</h3>
+        <p>Соберите всех у экрана или созвонитесь онлайн.</p></div>
+      <div class="card step"><b>2</b><h3>Выберите игру</h3>
+        <p>Категории и фильтры помогут найти нужную тему.</p></div>
+      <div class="card step"><b>3</b><h3>Запускайте игру!</h3>
+        <p>Слушайте вопросы, обсуждайте, записывайте ответы.</p></div>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Что включим сегодня?</h2>
+    <div class="grid g2">
+      ${Object.values(QUIZZES).map(q => `
+        <div class="card quiz-card">
+          <div>
+            <div class="tag">${q.tag}${q.free ? ' · <b style="color:var(--ok)">Бесплатно</b>' : ''}</div>
+            <h3>${q.title}</h3>
+            <div class="meta">${q.meta}</div>
+            <p>${q.desc}</p>
+          </div>
+          <div class="row" style="margin-top:18px">
+            <a class="btn small" href="#/play/${q.id}">Играть</a>
+            <a class="btn small ghost" href="#/quiz/${q.id}">Описание</a>
+          </div>
+        </div>`).join('')}
+    </div>
+  </section>`;
+}
+
+/* ============================================================
+   СТРАНИЦА КВИЗА
+   ============================================================ */
+function renderQuizPage(id){
+  const q = QUIZZES[id];
+  if(!q){ app.innerHTML = '<section class="wrap"><h2>Квиз не найден</h2></section>'; return; }
+  app.innerHTML = `
+  <section class="wrap">
+    <p class="muted">${q.tag}${q.free ? ' · <b style="color:var(--ok)">Бесплатно</b>' : ''}</p>
+    <h1>${q.title}</h1>
+    <p class="lead">${q.desc}</p>
+    <p class="muted" style="margin:14px 0">${q.meta}</p>
+    <div class="row" style="margin-top:20px">
+      <a class="btn" href="#/play/${q.id}">Играть</a>
+      <a class="btn ghost" href="#/multiplayer">Играть с друзьями (QR)</a>
+    </div>
+  </section>
+
+  ${q.about ? `
+  <section class="wrap">
+    <h2>Об игре</h2>
+    <div class="card"><h3>Что внутри игры?</h3><p>${q.about}</p></div>
+  </section>` : ''}
+
+  <section class="wrap">
+    <h2>Бумажные бланки</h2>
+    <div class="card">
+      <h3>Играйте как в баре</h3>
+      <p>Распечатайте бланк и проведите квиз без экрана.</p>
+      <button class="btn" style="margin-top:14px" onclick="printBlank('${q.id}')">Скачать</button>
+    </div>
+  </section>
+
+  <section class="wrap">
+    <h2>Раунды</h2>
+    <div class="grid g3">
+      ${q.rounds.map((r) => `<div class="card"><h3>${r.name}</h3>
+        <p>${r.questions.length} вопросов · ${r.points} балл${r.points>1?'а':''} за вопрос</p></div>`).join('')}
+    </div>
+  </section>`;
+}
+
+function printBlank(id){
+  const q = QUIZZES[id];
+  if(!q) return;
+  const rows = q.rounds.map((r, ri) => {
+    const qs = r.questions.map((_, qi) =>
+      `<tr><td>${ri+1}.${qi+1}</td><td style="height:22px"></td></tr>`).join('');
+    return `<h3>${r.name}</h3><table>${qs}</table>`;
+  }).join('');
+  const win = window.open('', '_blank');
+  win.document.write(`
+    <html><head><title>Бланк — ${q.title}</title>
+    <style>body{font-family:Arial;padding:24px}
+      table{border-collapse:collapse;width:100%;margin-bottom:16px}
+      td{border:1px solid #999;padding:6px;font-size:14px}
+      h2{margin-bottom:4px} h3{margin:16px 0 6px}</style></head>
+    <body><h2>${q.title} — бланк команды</h2>
+    <p>Команда: ____________________</p>${rows}
+    <script>window.print()<\/script></body></html>`);
+  win.document.close();
+}
+
+/* ============================================================
+   ИГРА С ТАЙМЕРОМ И КОМАНДАМИ (одиночная)
+   ============================================================ */
+let game = null;
+let soloTimerId = null;
+
+function renderPlay(id){
+  const q = QUIZZES[id];
+  if(!q){ app.innerHTML = '<section class="wrap"><h2>Квиз не найден</h2></section>'; return; }
+  game = { quiz:q, roundIdx:0, qIdx:0, teams:[], activeTeam:0, answered:false, timerSec:30 };
+  renderSetup();
+}
+
+function renderSetup(){
+  const q = game.quiz;
+  const timerDefault = q.free ? 60 : 30;
+  app.innerHTML = `
+  <section class="wrap">
+    <p class="muted">${q.title}</p>
+    <h2>Настройка игры</h2>
+    <div class="card">
+      <div class="setup-row">
+        <label>Количество команд</label>
+        <input type="number" id="teamCount" min="1" max="6" value="2">
+      </div>
+      <div class="setup-row">
+        <label>Время на вопрос (сек)</label>
+        <input type="number" id="timerSec" min="5" max="120" value="${timerDefault}">
+      </div>
+      <p class="muted">Раунды 1–4: по 1 баллу за вопрос. Раунд 5: по 2 балла.</p>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" onclick="startGame()">Начать игру</button>
+        <a class="btn ghost" href="#/quiz/${q.id}">Назад</a>
+      </div>
+    </div>
+  </section>`;
+}
+
+function startGame(){
+  const teamCount = Math.max(1, Math.min(6, parseInt(document.getElementById('teamCount').value) || 2));
+  const timerSec = Math.max(5, Math.min(120, parseInt(document.getElementById('timerSec').value) || 30));
+  game.timerSec = timerSec;
+  game.teams = Array.from({length:teamCount}, (_,i) => ({ name:'Команда '+(i+1), score:0 }));
+  game.roundIdx = 0; game.qIdx = 0; game.activeTeam = 0;
+  renderGame();
+}
+
+function currentRound(){ return game.quiz.rounds[game.roundIdx]; }
+function currentQuestion(){ return currentRound().questions[game.qIdx]; }
+
+function renderGame(){
+  clearInterval(soloTimerId);
+  const round = currentRound();
+  const q = currentQuestion();
+  const totalQuestions = game.quiz.rounds.reduce((s,r)=>s+r.questions.length,0);
+  let answeredCount = 0;
+  for(let r=0;r<game.roundIdx;r++) answeredCount += game.quiz.rounds[r].questions.length;
+  answeredCount += game.qIdx;
+
+  app.innerHTML = `
+  <section class="wrap">
+    <p class="muted">${game.quiz.title}</p>
+    <div class="round-badge">${round.name} · ${round.points} балл${round.points>1?'а':''} за вопрос</div>
+    <div class="quiz">
+      <div class="quiz-top">
+        <span>Вопрос ${answeredCount+1} из ${totalQuestions}</span>
+        <span class="timer-big" id="timerLabel">${game.timerSec} с</span>
+      </div>
+      <div class="timer-bar"><div class="timer-fill" id="timerFill"></div></div>
+      <div class="q-text">${q.q}</div>
+      <div class="options" id="qOptions">
+        ${q.o.map((text,i)=>`<button class="opt" onclick="answer(${i})">${text}</button>`).join('')}
+      </div>
+      <div class="row" style="margin-top:18px">
+        <span class="muted">Отвечает: <b id="activeTeamLabel">${game.teams[game.activeTeam].name}</b></span>
+        <button class="btn small ghost" onclick="nextTeam()">Передать ход</button>
+        <button class="btn small ghost" onclick="skipQuestion()">Пропустить</button>
+      </div>
+    </div>
+    <div class="card" style="margin-top:20px">
+      <h3>Счёт команд</h3>
+      <div id="scoreBoard"></div>
+    </div>
+  </section>`;
+
+  updateScoreBoard();
+  startSoloTimer();
+  speak(q.q);
+}
+
+function startSoloTimer(){
+  clearInterval(soloTimerId);
+  game.answered = false;
+  const fill = document.getElementById('timerFill');
+  const label = document.getElementById('timerLabel');
+  let left = game.timerSec;
+  if(fill) fill.style.width = '100%';
+  if(label) label.textContent = left + ' с';
+  soloTimerId = setInterval(() => {
+    left--;
+    if(label) label.textContent = Math.max(0,left) + ' с';
+    if(fill) fill.style.width = (Math.max(0,left)/game.timerSec*100) + '%';
+    if(left <= 0){
+      clearInterval(soloTimerId);
+      if(!game.answered) timeOut();
+    }
+  }, 1000);
+}
+
+function timeOut(){
+  if(game.answered) return;
+  game.answered = true;
+  clearInterval(soloTimerId);
+  document.querySelectorAll('.opt').forEach(b => b.disabled = true);
+  const q = currentQuestion();
+  document.querySelectorAll('.opt').forEach((b,i)=>{
+    if(i === q.c) b.classList.add('correct');
+  });
+  setTimeout(advance, 1200);
+}
+
+function answer(i){
+  if(game.answered) return;
+  game.answered = true;
+  clearInterval(soloTimerId);
+  const q = currentQuestion();
+  const opts = document.querySelectorAll('.opt');
+  opts.forEach(b => b.disabled = true);
+  opts[i].classList.add(i === q.c ? 'correct' : 'wrong');
+  if(i === q.c){
+    const pts = currentRound().points;
+    game.teams[game.activeTeam].score += pts;
+    updateScoreBoard();
+  }
+  setTimeout(advance, 1000);
+}
+
+function skipQuestion(){
+  if(game.answered) return;
+  game.answered = true;
+  clearInterval(soloTimerId);
+  advance();
+}
+
+function nextTeam(){
+  game.activeTeam = (game.activeTeam + 1) % game.teams.length;
+  const el = document.getElementById('activeTeamLabel');
+  if(el) el.textContent = game.teams[game.activeTeam].name;
+}
+
+function advance(){
+  clearInterval(soloTimerId);
+  game.qIdx++;
+  game.activeTeam = (game.activeTeam + 1) % game.teams.length;
+  if(game.qIdx >= currentRound().questions.length){
+    game.qIdx = 0;
+    game.roundIdx++;
+    if(game.roundIdx >= game.quiz.rounds.length){
+      return renderFinal();
+    }
+    return renderRoundResult();
+  }
+  renderGame();
+}
+
+function renderRoundResult(){
+  clearInterval(soloTimerId);
+  const doneRound = game.quiz.rounds[game.roundIdx-1];
+  app.innerHTML = `
+  <section class="wrap">
+    <h2>Итоги раунда</h2>
+    <p class="lead">${doneRound.name} завершён.</p>
+    <div class="card" style="margin-top:20px">
+      <h3>Счёт команд</h3>
+      ${game.teams.map(t=>`<div class="team-row"><span>${t.name}</span><b>${t.score}</b></div>`).join('')}
+    </div>
+    <div class="row" style="margin-top:20px">
+      <button class="btn" onclick="renderGame()">Следующий раунд</button>
+    </div>
+  </section>`;
+}
+
+function renderFinal(){
+  clearInterval(soloTimerId);
+  const sorted = [...game.teams].sort((a,b)=>b.score-a.score);
+  app.innerHTML = `
+  <section class="wrap">
+    <h2>Итоги игры</h2>
+    <p class="lead">${game.quiz.title} — финал.</p>
+    <div class="card" style="margin-top:20px">
+      <h3>Победители</h3>
+      ${sorted.map((t,i)=>`<div class="team-row"><span>${i+1}. ${t.name}</span><b>${t.score}</b></div>`).join('')}
+    </div>
+    <div class="row" style="margin-top:20px">
+      <a class="btn" href="#/play/${game.quiz.id}">Сыграть ещё раз</a>
+      <a class="btn ghost" href="#/">На главную</a>
+    </div>
+  </section>`;
+}
+
+/* ============================================================
+   МУЛЬТИПЛЕЕР: ЛОББИ (QR / КОД) + GUN
+   ============================================================ */
+let room = { code:null, players:[], host:false };
+function genCode(){ return Math.random().toString(36).slice(2,6).toUpperCase(); }
+
+function renderMultiplayer(){
+  app.innerHTML = `
+  <section class="wrap">
+    <h2>Мультиплеер</h2>
+    <p class="lead">Создайте комнату и позовите друзей по QR-коду или короткому коду.
+      Комната синхронизируется через интернет (GUN.js).</p>
+    <div class="grid g2" style="margin-top:26px">
+      <div class="card">
+        <h3>Создать комнату</h3>
+        <p>Вы — ведущий. Друзья подключатся по коду.</p>
+        <button class="btn" style="margin-top:14px" onclick="createRoom()">Создать комнату</button>
+      </div>
+      <div class="card">
+        <h3>Войти по коду</h3>
+        <p>Введите код комнаты, который вам прислали.</p>
+        <input class="input" id="joinCode" placeholder="Например: A1B2" maxlength="4" style="text-transform:uppercase">
+        <button class="btn ghost" onclick="joinRoom()">Войти</button>
+      </div>
+    </div>
+  </section>`;
+}
+
+function createRoom(){
+  const code = genCode();
+  room = { code, players:[{name:'Вы (ведущий)', host:true}], host:true };
+  gun.get('lobby_' + code).put({ data: JSON.stringify(room), updatedAt: Date.now() });
+  location.hash = '#/multiplayer/room/'+code;
+}
+
+function joinRoom(){
+  const code = (document.getElementById('joinCode').value || '').trim().toUpperCase();
+  if(!code){ alert('Введите код комнаты'); return; }
+  gun.get('lobby_' + code).once((raw) => {
+    if(!raw || !raw.data){ alert('Комната не найдена'); return; }
+    const r = JSON.parse(raw.data);
+    r.players.push({name:'Игрок '+ (r.players.length+1), host:false});
+    gun.get('lobby_' + code).put({ data: JSON.stringify(r), updatedAt: Date.now() });
+    location.hash = '#/multiplayer/room/'+code;
+  });
+}
+
+function renderRoom(code){
+  gun.get('lobby_' + code).on((raw) => {
+    if(!raw || !raw.data) return;
+    room = JSON.parse(raw.data);
+    const url = location.origin + location.pathname + '#/multiplayer/room/' + code;
+    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=' + encodeURIComponent(url);
+
+    app.innerHTML = `
+    <section class="wrap">
+      <h2>Комната ${code}</h2>
+      <p class="lead">Покажите QR-код друзьям или продиктуйте код комнаты.</p>
+      <div class="grid g2" style="margin-top:24px">
+        <div class="card" style="text-align:center">
+          <h3>QR-код для входа</h3>
+          <img class="qr" src="${qr}" alt="QR код комнаты"
+               onerror="this.style.display='none';document.getElementById('qrFallback').classList.remove('hidden')">
+          <div id="qrFallback" class="hidden muted">QR недоступен офлайн — используйте код комнаты.</div>
+          <div class="room-code">${code}</div>
+          <p class="muted">Ссылка: <span style="word-break:break-all">${url}</span></p>
+        </div>
+        <div class="card">
+          <h3>Игроки (${room.players.length})</h3>
+          <ul class="players" id="playersList">
+            ${room.players.map(p => `<li>${p.name}${p.host ? ' 👑' : ''}</li>`).join('')}
+          </ul>
+          <div class="setup-row">
+            <label>Квиз</label>
+            <select id="quizSelect">
+              ${Object.values(QUIZZES).map(q=>`<option value="${q.id}">${q.title}</option>`).join('')}
+            </select>
+          </div>
+          <div class="row">
+            <button class="btn" onclick="startGameRoom('${code}', document.getElementById('quizSelect').value)">Начать игру</button>
+            <button class="btn ghost" onclick="leaveRoom('${code}')">Выйти</button>
+          </div>
+        </div>
+      </div>
+    </section>`;
+  });
+}
+
+function leaveRoom(code){
+  gun.get('lobby_' + code).put(null);
+  location.hash = '#/multiplayer';
+}
+
+/* ============================================================
+   ИГРОВАЯ КОМНАТА: GUN + ТАЙМЕРЫ
+   ============================================================ */
+function roomKey(code){ return 'quiz_room_' + code; }
+function saveRoom(code, state){
+  gun.get(roomKey(code)).put({ data: JSON.stringify(state), updatedAt: Date.now() });
+}
+function subscribeRoom(code, callback){
+  gun.get(roomKey(code)).on((raw) => {
+    if(!raw || !raw.data) return;
+    try { callback(JSON.parse(raw.data)); } catch(e){}
+  });
+}
+
+function startGameRoom(code, quizId){
+  const quiz = QUIZZES[quizId];
+  if(!quiz) return;
+  gun.get('lobby_' + code).once((raw) => {
+    const lobby = raw && raw.data ? JSON.parse(raw.data) : { players:[{name:'Ведущий'}] };
+    const players = lobby.players.map(p => p.name);
+    const state = {
+      code, quizId, phase:'waiting', roundIdx:0, qIdx:0,
+      answers:{}, scores:{}, players,
+      questionStartedAt:null, timerSec:30
+    };
+    players.forEach(p => state.scores[p] = 0);
+    saveRoom(code, state);
+    location.hash = `#/room/${code}/host`;
+  });
+}
+
+function renderRoomGame(code, role){
+  if(role === 'host') return renderHostScreen(code);
+  return renderPlayerRemote(code);
+}
+
+/* ---------- ЭКРАН ВЕДУЩЕГО (GUN + таймер) ---------- */
+let roomTimerId = null;
+
+function renderHostScreen(code){
+  subscribeRoom(code, (state) => {
+    if(!state) return;
+    const quiz = QUIZZES[state.quizId];
+    if(!quiz) return;
+    const round = quiz.rounds[state.roundIdx];
+    const q = round.questions[state.qIdx];
+    const playerUrl = location.origin + location.pathname + '#/room/' + code + '/player';
+    const qr = 'https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=' + encodeURIComponent(playerUrl);
+
+    app.innerHTML = `
+    <section class="wrap">
+      <p class="muted">Комната ${code} · Экран ведущего</p>
+      <h2>${quiz.title}</h2>
+
+      ${state.phase === 'waiting' ? `
+        <div class="card">
+          <h3>Ожидание игроков</h3>
+          <p>Подключено игроков: <b>${(state.players||[]).length}</b></p>
+          <ul class="players">${(state.players||[]).map(p=>`<li>${p}</li>`).join('')}</ul>
+          <button class="btn" onclick="hostStartQuestion('${code}')">Зачитать вопрос</button>
+        </div>` : ''}
+
+      ${state.phase === 'question' ? `
+        <div class="card">
+          <div class="round-badge">${round.name}</div>
+          <div class="video-wrap">
+            <canvas id="qCanvas" class="q-canvas" width="960" height="360"></canvas>
+          </div>
+          <div class="row" style="margin-top:14px">
+            <span class="timer-big" id="roomTimerLabel">${state.timerSec||30} с</span>
+            <span class="muted">Игроки отвечают на своих устройствах…</span>
+          </div>
+          <div class="timer-bar" style="margin-top:10px"><div class="timer-fill" id="roomTimerFill"></div></div>
+          <button class="btn ghost" style="margin-top:12px" onclick="hostReveal('${code}')">Показать ответ</button>
+        </div>` : ''}
+
+      ${state.phase === 'reveal' ? `
+        <div class="card">
+          <div class="round-badge">${round.name}</div>
+          <div class="q-text">${q.q}</div>
+          <div class="options">${q.o.map((o,i)=>`<div class="opt ${i===q.c?'correct':''}">${o}</div>`).join('')}</div>
+          <h3 style="margin-top:16px">Счёт</h3>
+          ${(state.players||[]).map(p=>`<div class="team-row"><span>${p}</span><b>${(state.scores||{})[p]||0}</b></div>`).join('')}
+          <button class="btn" style="margin-top:14px" onclick="hostNext('${code}')">Следующий вопрос</button>
+        </div>` : ''}
+
+      ${state.phase === 'final' ? `
+        <div class="card">
+          <h3>Финал</h3>
+          ${[...(state.players||[])].sort((a,b)=>((state.scores||{})[b]||0)-((state.scores||{})[a]||0))
+            .map((p,i)=>`<div class="team-row"><span>${i+1}. ${p}</span><b>${(state.scores||{})[p]||0}</b></div>`).join('')}
+          <a class="btn" style="margin-top:14px" href="#/">На главную</a>
+        </div>` : ''}
+
+      <div class="card" style="margin-top:20px">
+        <h3>Подключение игроков</h3>
+        <div class="room-code">${code}</div>
+        <img class="qr" src="${qr}" alt="QR">
+        <p class="muted">Игроки сканируют QR и попадают на пульт.</p>
+      </div>
+    </section>`;
+
+    if(state.phase === 'question'){
+      drawQuestionCanvas(round, q);
+      speak(q.q);
+      startRoomTimer(state.timerSec || 30);
+    } else {
+      clearInterval(roomTimerId);
+    }
+  });
+}
+
+function startRoomTimer(sec){
+  clearInterval(roomTimerId);
+  const fill = document.getElementById('roomTimerFill');
+  const label = document.getElementById('roomTimerLabel');
+  let left = sec;
+  if(fill) fill.style.width = '100%';
+  if(label) label.textContent = left + ' с';
+  roomTimerId = setInterval(() => {
+    left--;
+    if(label) label.textContent = Math.max(0,left) + ' с';
+    if(fill) fill.style.width = (Math.max(0,left)/sec*100) + '%';
+    if(left <= 0){
+      clearInterval(roomTimerId);
+    }
+  }, 1000);
+}
+
+function drawQuestionCanvas(round, q){
+  const canvas = document.getElementById('qCanvas');
+  if(!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+
+  const grad = ctx.createLinearGradient(0,0,W,H);
+  grad.addColorStop(0, '#141428');
+  grad.addColorStop(1, '#22223c');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0,0,W,H);
+
+  ctx.globalAlpha = 0.08;
+  ctx.fillStyle = '#e94560';
+  ctx.beginPath(); ctx.arc(W-120, 80, 140, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#ffb703';
+  ctx.beginPath(); ctx.arc(100, H-60, 110, 0, Math.PI*2); ctx.fill();
+  ctx.globalAlpha = 1;
+
+  ctx.fillStyle = '#ffb703';
+  ctx.font = 'bold 22px Segoe UI, Arial';
+  ctx.fillText(round.name, 40, 50);
+
+  ctx.fillStyle = '#f2f2f2';
+  ctx.font = 'bold 28px Segoe UI, Arial';
+  wrapText(ctx, q.q, 40, 100, W-80, 38);
+
+  ctx.font = '20px Segoe UI, Arial';
+  const startY = 200;
+  q.o.forEach((opt, i) => {
+    const y = startY + i*38;
+    ctx.fillStyle = '#22223c';
+    roundRect(ctx, 40, y-26, W-80, 32, 8);
+    ctx.fill();
+    ctx.strokeStyle = '#2a2a44'; ctx.stroke();
+    ctx.fillStyle = '#f2f2f2';
+    ctx.fillText(`${String.fromCharCode(65+i)}. ${opt}`, 56, y-2);
+  });
+
+  const barW = W-80;
+  ctx.fillStyle = '#2a2a44';
+  roundRect(ctx, 40, H-30, barW, 10, 5); ctx.fill();
+  ctx.fillStyle = '#e94560';
+  roundRect(ctx, 40, H-30, barW*0.35, 10, 5); ctx.fill();
+}
+
+function wrapText(ctx, text, x, y, maxWidth, lineHeight){
+  const words = text.split(' ');
+  let line = '', yy = y;
+  for(let n=0; n<words.length; n++){
+    const test = line + words[n] + ' ';
+    if(ctx.measureText(test).width > maxWidth && n > 0){
+      ctx.fillText(line.trim(), x, yy);
+      line = words[n] + ' ';
+      yy += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  ctx.fillText(line.trim(), x, yy);
+}
+
+function roundRect(ctx, x, y, w, h, r){
+  ctx.beginPath();
+  ctx.moveTo(x+r, y);
+  ctx.arcTo(x+w, y, x+w, y+h, r);
+  ctx.arcTo(x+w, y+h, x, y+h, r);
+  ctx.arcTo(x, y+h, x, y, r);
+  ctx.arcTo(x, y, x+w, y, r);
+  ctx.closePath();
+}
+
+function hostStartQuestion(code){
+  gun.get(roomKey(code)).once((raw) => {
+    if(!raw || !raw.data) return;
+    const state = JSON.parse(raw.data);
+    state.phase = 'question';
+    state.answers = {};
+    state.questionStartedAt = Date.now();
+    saveRoom(code, state);
+  });
+}
+
+function hostReveal(code){
+  gun.get(roomKey(code)).once((raw) => {
+    if(!raw || !raw.data) return;
+    const state = JSON.parse(raw.data);
+    const quiz = QUIZZES[state.quizId];
+    const round = quiz.rounds[state.roundIdx];
+    const q = round.questions[state.qIdx];
+    const answers = state.answers || {};
+    Object.entries(answers).forEach(([player, ans]) => {
+      if(ans === q.c) {
+        state.scores = state.scores || {};
+        state.scores[player] = (state.scores[player]||0) + round.points;
+      }
+    });
+    state.phase = 'reveal';
+    saveRoom(code, state);
+  });
+}
+
+function hostNext(code){
+  gun.get(roomKey(code)).once((raw) => {
+    if(!raw || !raw.data) return;
+    const state = JSON.parse(raw.data);
+    const quiz = QUIZZES[state.quizId];
+    const round = quiz.rounds[state.roundIdx];
+    state.qIdx++;
+    if(state.qIdx >= round.questions.length){
+      state.qIdx = 0;
+      state.roundIdx++;
+      if(state.roundIdx >= quiz.rounds.length){
+        state.phase = 'final';
+        saveRoom(code, state);
+        return;
+      }
+    }
+    state.phase = 'waiting';
+    state.answers = {};
+    saveRoom(code, state);
+  });
+}
+
+/* ---------- ПУЛЬТ ИГРОКА (GUN) ---------- */
+function renderPlayerRemote(code){
+  subscribeRoom(code, (state) => {
+    if(!state) return;
+    const quiz = QUIZZES[state.quizId];
+    if(!quiz) return;
+    const round = quiz.rounds[state.roundIdx];
+    const q = round.questions[state.qIdx];
+    const myName = (state.players && state.players[state.players.length-1]) || 'Игрок';
+
+    app.innerHTML = `
+    <section class="wrap">
+      <p class="muted">Комната ${code} · Пульт игрока</p>
+      <h2>${quiz.title}</h2>
+
+      ${state.phase === 'waiting' ? `<div class="card"><h3>Ожидайте, когда зачитают вопрос</h3>
+        <p class="muted">И затем здесь появятся варианты ответа.</p></div>` : ''}
+
+      ${state.phase === 'question' ? `
+        <div class="card">
+          <div class="round-badge">${round.name}</div>
+          <div class="q-text">${q.q}</div>
+          <div class="options">
+            ${q.o.map((o,i)=>`<button class="opt" onclick="playerAnswer('${code}','${myName}',${i})">${o}</button>`).join('')}
+          </div>
+          <p class="muted" id="answerStatus" style="margin-top:12px"></p>
+        </div>` : ''}
+
+      ${state.phase === 'reveal' ? `
+        <div class="card">
+          <h3>Ответ принят</h3>
+          <p class="muted">Правильный ответ: <b>${q.o[q.c]}</b></p>
+          <div class="team-row"><span>Ваш счёт</span><b>${(state.scores||{})[myName]||0}</b></div>
+        </div>` : ''}
+
+      ${state.phase === 'final' ? `
+        <div class="card"><h3>Игра завершена</h3><p class="muted">Спасибо за игру!</p></div>` : ''}
+    </section>`;
+  });
+}
+
+function playerAnswer(code, player, optionIndex){
+  gun.get(roomKey(code)).once((raw) => {
+    if(!raw || !raw.data) return;
+    const state = JSON.parse(raw.data);
+    if(state.phase !== 'question') return;
+    state.answers = state.answers || {};
+    if(state.answers[player] !== undefined) return;
+    state.answers[player] = optionIndex;
+    saveRoom(code, state);
+    const el = document.getElementById('answerStatus');
+    if(el) el.textContent = 'Ответ отправлен ✓';
+    document.querySelectorAll('.opt').forEach(b => b.disabled = true);
+  });
+}
+
+/* ============================================================
+   ГОЛОС: KittenTTS (локальный сервер) + fallback
+   ============================================================ */
+async function speak(text){
+  try {
+    const res = await fetch('http://localhost:8765/tts', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text, voice: 'Bruno' })
+    });
+    if(!res.ok) throw new Error('TTS server error');
+    const blob = await res.blob();
+    const audio = new Audio(URL.createObjectURL(blob));
+    audio.play();
+  } catch(e) {
+    if('speechSynthesis' in window){
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ru-RU'; u.rate = 1;
+        window.speechSynthesis.speak(u);
+      } catch(_){}
+    }
+  }
+}
+
+/* ============================================================
+   СТАРТ
+   ============================================================ */
+router();
+</script>
+</body>
+</html>
