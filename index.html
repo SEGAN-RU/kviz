@@ -92,13 +92,14 @@
 
 <script>
 /* ============================================================
-   GUN
+   GUN: 3 relay, ленивая инициализация
    ============================================================ */
 let gun = null;
 function initGun(){
   if(gun) return gun;
   gun = Gun([
     'https://gun-manhattan.herokuapp.com/gun',
+    'https://gun-us.herokuapp.com/gun',
     'https://gunjs.herokuapp.com/gun'
   ]);
   return gun;
@@ -125,7 +126,7 @@ async function loadQuizzes(){
 function allQuizzes(){ return QUIZZES; }
 
 /* ============================================================
-   АДМИН-РЕЖИМ: добавление квиза через GitHub API
+   АДМИН-РЕЖИМ
    ============================================================ */
 const OWNER = 'SEGAN-RU';
 const REPO  = 'kviz';
@@ -530,7 +531,7 @@ function renderRoom(code){
       <div class="grid g2" style="margin-top:24px">
         <div class="card" style="text-align:center">
           <h3>Вход для игроков</h3>
-          ${qr ? `<img class="qr" src="${qr}" alt="QR">` : `<div class="muted">QR недоступен (открыто с диска)</div>`}
+          ${qr ? `<img class="qr" src="${qr}" alt="QR">` : `<div class="muted">QR недоступен</div>`}
           <div class="room-code">${code}</div>
           ${playerUrl ? `<p class="muted">Ссылка: <span style="word-break:break-all">${playerUrl}</span></p>` : ''}
         </div>
@@ -757,50 +758,53 @@ function hostNext(code){
   });
 }
 
-/* ---------- ПУЛЬТ ИГРОКА С ЭКРАНОМ ЗАГРУЗКИ ---------- */
+/* ---------- ПУЛЬТ ИГРОКА: подключается к лобби, затем ждёт комнату ---------- */
 function renderPlayerRemote(code){
   app.innerHTML = `
   <section class="wrap">
     <p class="muted">Комната ${code} · Пульт игрока</p>
     <div class="loader">
       <div class="spinner"></div>
-      <p class="muted">Подключение к комнате…</p>
+      <p class="muted" id="connStatus">Подключение к комнате…</p>
     </div>
   </section>`;
 
   const g = initGun();
   let tries = 0;
+
   function tryAttach(){
     tries++;
-    g.get(roomKey(code)).once((raw) => {
+    g.get('lobby_' + code).once((raw) => {
       if(!raw || !raw.data){
-        if(tries < 20) setTimeout(tryAttach, 500);
-        else {
-          app.innerHTML = `<section class="wrap">
-            <p class="muted">Комната ${code}</p>
-            <div class="card"><h3>Не удалось подключиться</h3>
-              <p class="muted">Комната ещё не создана или нет связи с сервером. Проверьте код и попробуйте снова.</p>
-              <a class="btn ghost" href="#/multiplayer">Назад</a></div>
-          </section>`;
-        }
+        if(tries < 30) setTimeout(tryAttach, 700);
+        else showConnectError(code);
         return;
       }
-      const state = JSON.parse(raw.data);
+      const lobby = JSON.parse(raw.data);
       let myName = sessionStorage.getItem('player_name_'+code);
       if(!myName){
-        myName = 'Игрок ' + (state.players.length + 1);
+        myName = 'Игрок ' + (lobby.players.length + 1);
         sessionStorage.setItem('player_name_'+code, myName);
       }
-      if(!state.players.includes(myName)){
-        state.players.push(myName);
-        state.scores = state.scores || {};
-        state.scores[myName] = 0;
-        saveRoom(code, state);
+      if(!lobby.players.some(p => p.name === myName)){
+        lobby.players.push({name:myName, host:false});
+        g.get('lobby_' + code).put({ data: JSON.stringify(lobby), updatedAt: Date.now() });
       }
-      subscribeRoom(code, (st) => renderPlayerUI(code, st, myName));
+      const st = document.getElementById('connStatus');
+      if(st) st.textContent = 'Вы подключены. Ожидайте начала игры…';
+      subscribeRoom(code, (state) => renderPlayerUI(code, state, myName));
     });
   }
   tryAttach();
+}
+
+function showConnectError(code){
+  app.innerHTML = `<section class="wrap">
+    <p class="muted">Комната ${code}</p>
+    <div class="card"><h3>Не удалось подключиться</h3>
+      <p class="muted">Комната не найдена или нет связи с сервером. Проверьте код и попробуйте снова.</p>
+      <a class="btn ghost" href="#/multiplayer">Назад</a></div>
+  </section>`;
 }
 
 function renderPlayerUI(code, state, myName){
