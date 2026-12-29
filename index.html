@@ -68,6 +68,9 @@
   .q-canvas{width:100%;max-height:380px;border-radius:12px;background:#000;display:block}
   .timer-big{font-size:28px;font-weight:800;color:var(--accent2)}
   textarea.json{width:100%;min-height:200px;padding:14px;border-radius:12px;border:2px solid #2a2a44;background:#22223c;color:var(--text);font-family:monospace;font-size:13px}
+  .loader{display:flex;align-items:center;justify-content:center;height:60vh;flex-direction:column;gap:14px}
+  .spinner{width:42px;height:42px;border:4px solid #2a2a44;border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
   @media(max-width:640px){nav{display:none}}
 </style>
 </head>
@@ -124,16 +127,17 @@ function allQuizzes(){ return QUIZZES; }
 /* ============================================================
    АДМИН-РЕЖИМ: добавление квиза через GitHub API
    ============================================================ */
-const OWNER = 'SEGAN-RU';   // ← замените
-const REPO  = 'Kviz';    // ← замените
+const OWNER = 'SEGAN-RU';
+const REPO  = 'kviz';
 const BRANCH = 'main';
 const TOKEN_KEY = 'gh_pat_v1';
 
 function isAdmin(){ return location.search.includes('admin=1'); }
 
 async function ghGetSha(path){
+  const token = localStorage.getItem(TOKEN_KEY);
   const res = await fetch(`https://api.github.com/repos/${OWNER}/${REPO}/contents/${path}?ref=${BRANCH}`, {
-    headers: { 'Authorization': `Bearer ${localStorage.getItem(TOKEN_KEY)}` }
+    headers: { 'Authorization': `Bearer ${token}` }
   });
   if(!res.ok) return null;
   const data = await res.json();
@@ -170,10 +174,8 @@ async function addQuizViaGitHub(){
     if(!quiz.id || !quiz.title || !Array.isArray(quiz.rounds)) throw new Error('Нужны id, title, rounds');
     const fileName = quiz.id + '.json';
 
-    // 1. записать файл квиза
     await ghPutFile('quizzes/' + fileName, quiz, `Add quiz: ${quiz.id}`);
 
-    // 2. обновить index.json
     const idxRes = await fetch('quizzes/index.json', {cache:'no-store'});
     const list = await idxRes.json();
     if(!list.includes(fileName)) list.push(fileName);
@@ -755,43 +757,73 @@ function hostNext(code){
   });
 }
 
+/* ---------- ПУЛЬТ ИГРОКА С ЭКРАНОМ ЗАГРУЗКИ ---------- */
 function renderPlayerRemote(code){
+  app.innerHTML = `
+  <section class="wrap">
+    <p class="muted">Комната ${code} · Пульт игрока</p>
+    <div class="loader">
+      <div class="spinner"></div>
+      <p class="muted">Подключение к комнате…</p>
+    </div>
+  </section>`;
+
   const g = initGun();
-  g.get(roomKey(code)).once((raw) => {
-    if(!raw || !raw.data){ setTimeout(() => renderPlayerRemote(code), 800); return; }
-    const state = JSON.parse(raw.data);
-    const myName = 'Игрок ' + (state.players.length + 1);
-    if(!state.players.includes(myName)){
-      state.players.push(myName);
-      state.scores = state.scores || {};
-      state.scores[myName] = 0;
-      saveRoom(code, state);
-    }
-  });
+  let tries = 0;
+  function tryAttach(){
+    tries++;
+    g.get(roomKey(code)).once((raw) => {
+      if(!raw || !raw.data){
+        if(tries < 20) setTimeout(tryAttach, 500);
+        else {
+          app.innerHTML = `<section class="wrap">
+            <p class="muted">Комната ${code}</p>
+            <div class="card"><h3>Не удалось подключиться</h3>
+              <p class="muted">Комната ещё не создана или нет связи с сервером. Проверьте код и попробуйте снова.</p>
+              <a class="btn ghost" href="#/multiplayer">Назад</a></div>
+          </section>`;
+        }
+        return;
+      }
+      const state = JSON.parse(raw.data);
+      let myName = sessionStorage.getItem('player_name_'+code);
+      if(!myName){
+        myName = 'Игрок ' + (state.players.length + 1);
+        sessionStorage.setItem('player_name_'+code, myName);
+      }
+      if(!state.players.includes(myName)){
+        state.players.push(myName);
+        state.scores = state.scores || {};
+        state.scores[myName] = 0;
+        saveRoom(code, state);
+      }
+      subscribeRoom(code, (st) => renderPlayerUI(code, st, myName));
+    });
+  }
+  tryAttach();
+}
 
-  subscribeRoom(code, (state) => {
-    if(!state) return;
-    const all = allQuizzes(); const quiz = all[state.quizId];
-    if(!quiz) return;
-    const round = quiz.rounds[state.roundIdx]; const q = round.questions[state.qIdx];
-    const myName = state.players[state.players.length-1] || 'Игрок';
+function renderPlayerUI(code, state, myName){
+  const all = allQuizzes(); const quiz = all[state.quizId];
+  if(!quiz) return;
+  const round = quiz.rounds[state.roundIdx]; const q = round.questions[state.qIdx];
 
-    app.innerHTML = `
-    <section class="wrap">
-      <p class="muted">Комната ${code} · Пульт игрока</p>
-      <h2>${quiz.title}</h2>
-      ${state.phase === 'waiting' ? `<div class="card"><h3>Ожидайте, когда зачитают вопрос</h3><p class="muted">И затем здесь появятся варианты ответа.</p></div>` : ''}
-      ${state.phase === 'question' ? `
-        <div class="card"><div class="round-badge">${round.name}</div>
-          <div class="q-text">${q.q}</div>
-          <div class="options">${q.o.map((o,i)=>`<button class="opt" onclick="playerAnswer('${code}','${myName}',${i})">${o}</button>`).join('')}</div>
-          <p class="muted" id="answerStatus" style="margin-top:12px"></p></div>` : ''}
-      ${state.phase === 'reveal' ? `
-        <div class="card"><h3>Ответ принят</h3><p class="muted">Правильный ответ: <b>${q.o[q.c]}</b></p>
-          <div class="team-row"><span>Ваш счёт</span><b>${(state.scores||{})[myName]||0}</b></div></div>` : ''}
-      ${state.phase === 'final' ? `<div class="card"><h3>Игра завершена</h3><p class="muted">Спасибо за игру!</p></div>` : ''}
-    </section>`;
-  });
+  app.innerHTML = `
+  <section class="wrap">
+    <p class="muted">Комната ${code} · Пульт игрока</p>
+    <h2>${quiz.title}</h2>
+    <p class="muted" style="margin-bottom:12px">Вы: <b>${myName}</b></p>
+    ${state.phase === 'waiting' ? `<div class="card"><h3>Ожидайте, когда зачитают вопрос</h3><p class="muted">И затем здесь появятся варианты ответа.</p></div>` : ''}
+    ${state.phase === 'question' ? `
+      <div class="card"><div class="round-badge">${round.name}</div>
+        <div class="q-text">${q.q}</div>
+        <div class="options">${q.o.map((o,i)=>`<button class="opt" onclick="playerAnswer('${code}','${myName}',${i})">${o}</button>`).join('')}</div>
+        <p class="muted" id="answerStatus" style="margin-top:12px"></p></div>` : ''}
+    ${state.phase === 'reveal' ? `
+      <div class="card"><h3>Ответ принят</h3><p class="muted">Правильный ответ: <b>${q.o[q.c]}</b></p>
+        <div class="team-row"><span>Ваш счёт</span><b>${(state.scores||{})[myName]||0}</b></div></div>` : ''}
+    ${state.phase === 'final' ? `<div class="card"><h3>Игра завершена</h3><p class="muted">Спасибо за игру!</p></div>` : ''}
+  </section>`;
 }
 
 function playerAnswer(code, player, optionIndex){
